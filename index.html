@@ -1,0 +1,3373 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultrasonic Distance Measurement | Interactive 3D Experience</title>
+    <meta name="description"
+        content="Explore how ultrasonic distance measurement works through an interactive, scroll-driven 3D experience. Discover the components, assembly, and science behind this technology.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&display=swap"
+        rel="stylesheet">
+
+    <!-- GSAP 3 + ScrollTrigger -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
+    <style>
+        /* ============================================================
+           CSS RESET & BASE
+           ============================================================ */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0a0f;
+            --primary: #00d4ff;
+            --primary-glow: rgba(0, 212, 255, 0.4);
+            --primary-dim: rgba(0, 212, 255, 0.15);
+            --success: #00ff88;
+            --success-glow: rgba(0, 255, 136, 0.3);
+            --danger: #ff4466;
+            --danger-glow: rgba(255, 68, 102, 0.3);
+            --text: #ffffff;
+            --text-dim: rgba(255, 255, 255, 0.6);
+            --text-muted: rgba(255, 255, 255, 0.35);
+            --glass-bg: rgba(255, 255, 255, 0.04);
+            --glass-border: rgba(0, 212, 255, 0.15);
+            --glass-border-hover: rgba(0, 212, 255, 0.35);
+            --font: 'Space Grotesk', sans-serif;
+        }
+
+        html {
+            scroll-behavior: auto;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        a,
+        button {
+            cursor: none;
+        }
+
+        /* ============================================================
+           LOADING SCREEN
+           ============================================================ */
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+        }
+
+        .loading-title {
+            font-size: 1.4rem;
+            font-weight: 300;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+
+        .loading-bar-track {
+            width: 280px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .loading-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), #00ffcc);
+            border-radius: 4px;
+            box-shadow: 0 0 20px var(--primary-glow);
+            transition: width 0.3s ease;
+        }
+
+        .loading-percent {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--primary);
+            letter-spacing: 2px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ============================================================
+           CUSTOM CURSOR
+           ============================================================ */
+        #custom-cursor {
+            position: fixed;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--primary) 0%, rgba(0, 212, 255, 0.2) 70%, transparent 100%);
+            box-shadow: 0 0 15px var(--primary), 0 0 40px rgba(0, 212, 255, 0.15);
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: screen;
+            will-change: transform;
+        }
+
+        /* ============================================================
+           SCROLL PROGRESS BAR
+           ============================================================ */
+        #scroll-progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), #00ffcc);
+            transform-origin: left center;
+            transform: scaleX(0);
+            z-index: 1000;
+            box-shadow: 0 0 12px var(--primary-glow);
+        }
+
+        /* ============================================================
+           THREE.JS CANVAS
+           ============================================================ */
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ============================================================
+           MAIN SCROLL CONTENT WRAPPER
+           ============================================================ */
+        #scroll-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ============================================================
+           GENERIC SECTION
+           ============================================================ */
+        .section {
+            position: relative;
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .section-pinned {
+            height: 100vh;
+        }
+
+        /* ============================================================
+           SECTION 1 — HOOK QUESTIONS
+           ============================================================ */
+        .hook-question {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 5vw;
+            opacity: 0;
+        }
+
+        .hook-question h2 {
+            font-size: clamp(1.6rem, 4vw, 3.2rem);
+            font-weight: 300;
+            text-align: center;
+            max-width: 800px;
+            line-height: 1.5;
+            color: var(--text);
+            text-shadow: 0 0 40px rgba(0, 212, 255, 0.15);
+        }
+
+        /* ============================================================
+           SECTION 2 — ANSWER
+           ============================================================ */
+        .answer-content {
+            text-align: center;
+            padding: 5vw;
+        }
+
+        #answer-main {
+            font-size: clamp(2rem, 5vw, 5rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, #00ffcc 50%, var(--primary) 100%);
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 30px var(--primary-glow));
+            opacity: 0;
+            transform: scale(0);
+            max-width: 900px;
+            line-height: 1.2;
+        }
+
+        #answer-sub {
+            font-size: clamp(1rem, 2vw, 1.3rem);
+            font-weight: 300;
+            color: var(--text-dim);
+            max-width: 700px;
+            margin: 40px auto 0;
+            line-height: 1.7;
+            opacity: 0;
+        }
+
+        /* ============================================================
+           SECTION 3 — COMPONENTS INTRO
+           ============================================================ */
+        .intro-content {
+            text-align: center;
+        }
+
+        .intro-content h2 {
+            font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+            font-weight: 700;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, #fff 30%, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .intro-content p {
+            font-size: 1.1rem;
+            color: var(--text-dim);
+            font-weight: 300;
+        }
+
+        /* ============================================================
+           COMPONENT SECTIONS (4a, 4b, 4c)
+           ============================================================ */
+        .component-section {
+            background: transparent;
+        }
+
+        /* Component name overlay */
+        .component-name-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: clamp(1.2rem, 2.5vw, 2rem);
+            font-weight: 500;
+            color: var(--text);
+            text-align: center;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0;
+            text-shadow: 0 0 20px var(--primary-glow);
+            letter-spacing: 2px;
+        }
+
+        /* ============================================================
+           LABELS (annotation overlays)
+           ============================================================ */
+        .labels-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+            visibility: hidden;
+            opacity: 0;
+        }
+
+        .label-item {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            opacity: 0;
+            transition: none;
+        }
+
+        .label-item.side-right {
+            transform: translateY(-50%);
+            flex-direction: row;
+        }
+
+        .label-item.side-left {
+            transform: translate(-100%, -50%);
+            flex-direction: row-reverse;
+        }
+
+        .label-item.side-top {
+            transform: translate(-50%, -100%);
+            flex-direction: column-reverse;
+        }
+
+        .label-item.side-bottom {
+            transform: translate(-50%, 0);
+            flex-direction: column;
+        }
+
+        .label-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary);
+            box-shadow: 0 0 8px var(--primary), 0 0 20px var(--primary-glow);
+            flex-shrink: 0;
+        }
+
+        .label-line {
+            width: 90px;
+            height: 1px;
+            background: linear-gradient(90deg, var(--primary), rgba(0, 212, 255, 0.2));
+            flex-shrink: 0;
+        }
+
+        .label-item.side-left .label-line {
+            background: linear-gradient(270deg, var(--primary), rgba(0, 212, 255, 0.2));
+        }
+
+        .label-item.side-top .label-line,
+        .label-item.side-bottom .label-line {
+            width: 1px;
+            height: 90px;
+        }
+
+        .label-item.side-top .label-line {
+            background: linear-gradient(0deg, var(--primary), rgba(0, 212, 255, 0.2));
+        }
+
+        .label-item.side-bottom .label-line {
+            background: linear-gradient(180deg, var(--primary), rgba(0, 212, 255, 0.2));
+        }
+
+        .label-text {
+            padding: 5px 14px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text);
+            background: rgba(10, 10, 15, 0.85);
+            border: 1px solid var(--glass-border);
+            border-radius: 6px;
+            white-space: nowrap;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            letter-spacing: 0.5px;
+        }
+
+        /* ============================================================
+           COMPONENT SLOTS (persistent top bar)
+           ============================================================ */
+        #component-slots {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 30px;
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        .component-slot {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: rgba(10, 10, 15, 0.8);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .slot-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .slot-dot.sensor {
+            background: #00d4ff;
+            color: #00d4ff;
+        }
+
+        .slot-dot.arduino {
+            background: #00ff88;
+            color: #00ff88;
+        }
+
+        .slot-dot.oled {
+            background: #a78bfa;
+            color: #a78bfa;
+        }
+
+        .slot-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-dim);
+            letter-spacing: 0.5px;
+        }
+
+        /* ============================================================
+           SHOCKWAVE EFFECT
+           ============================================================ */
+        #shockwave {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 40px var(--primary-glow), inset 0 0 40px var(--primary-glow);
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        /* ============================================================
+           ASSEMBLY TITLE
+           ============================================================ */
+        #assembly-title {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: clamp(1.5rem, 3vw, 2.5rem);
+            font-weight: 700;
+            text-align: center;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0;
+            background: linear-gradient(135deg, #fff 30%, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ============================================================
+           SECTION 6 — FEATURES
+           ============================================================ */
+        #section-features {
+            padding: 120px 5vw;
+            min-height: auto;
+        }
+
+        .features-heading {
+            text-align: center;
+            margin-bottom: 80px;
+        }
+
+        .features-heading h2 {
+            font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 30%, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 30px;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        .feature-card {
+            padding: 36px 30px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            transition: border-color 0.4s, box-shadow 0.4s;
+            opacity: 0;
+            transform: translateX(-80px);
+        }
+
+        .feature-card.from-right {
+            transform: translateX(80px);
+        }
+
+        .feature-card:hover {
+            border-color: var(--glass-border-hover);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.08);
+        }
+
+        .feature-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            background: var(--primary-dim);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            margin-bottom: 20px;
+            color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.1);
+        }
+
+        .feature-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+
+        .feature-card p {
+            font-size: 0.95rem;
+            color: var(--text-dim);
+            line-height: 1.6;
+            font-weight: 300;
+        }
+
+        /* ============================================================
+           SECTION 7 — ADVANTAGES & DISADVANTAGES
+           ============================================================ */
+        #section-proscons {
+            padding: 120px 5vw;
+            min-height: auto;
+        }
+
+        .proscons-heading {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .proscons-heading h2 {
+            font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 30%, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .proscons-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .pros-column,
+        .cons-column {
+            opacity: 0;
+        }
+
+        .pros-column {
+            transform: translateX(-80px);
+        }
+
+        .cons-column {
+            transform: translateX(80px);
+        }
+
+        .column-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .column-title.green {
+            color: var(--success);
+        }
+
+        .column-title.red {
+            color: var(--danger);
+        }
+
+        .proscon-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            background: var(--glass-bg);
+            border-radius: 14px;
+            border: 1px solid transparent;
+            transition: border-color 0.3s;
+        }
+
+        .pros-column .proscon-card {
+            border-left: 2px solid var(--success);
+        }
+
+        .cons-column .proscon-card {
+            border-left: 2px solid var(--danger);
+        }
+
+        .proscon-card:hover {
+            border-color: var(--glass-border);
+        }
+
+        .check {
+            font-size: 1.1rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .check.green {
+            color: var(--success);
+            text-shadow: 0 0 10px var(--success-glow);
+        }
+
+        .check.red {
+            color: var(--danger);
+            text-shadow: 0 0 10px var(--danger-glow);
+        }
+
+        .proscon-card p {
+            font-size: 0.95rem;
+            color: var(--text-dim);
+            line-height: 1.6;
+            font-weight: 300;
+        }
+
+        /* ============================================================
+           SECTION 8 — CONCLUSION
+           ============================================================ */
+        #section-conclusion {
+            padding: 120px 5vw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 100vh;
+        }
+
+        .conclusion-text {
+            font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+            font-weight: 300;
+            max-width: 700px;
+            line-height: 1.8;
+            color: var(--text-dim);
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        .conclusion-text em {
+            color: var(--primary);
+            font-style: normal;
+            font-weight: 500;
+        }
+
+        /* Sonar ping animation */
+        .sonar-wrapper {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            margin: 60px auto 40px;
+            opacity: 0;
+        }
+
+        .sonar-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 12px;
+            height: 12px;
+            background: var(--primary);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--primary), 0 0 30px var(--primary-glow);
+        }
+
+        .sonar-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 100%;
+            height: 100%;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+            animation: sonar-expand 2.5s ease-out infinite;
+        }
+
+        .sonar-ring:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        .sonar-ring:nth-child(3) {
+            animation-delay: 1.0s;
+        }
+
+        .sonar-ring:nth-child(4) {
+            animation-delay: 1.5s;
+        }
+
+        .sonar-ring:nth-child(5) {
+            animation-delay: 2.0s;
+        }
+
+        @keyframes sonar-expand {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 0.7;
+            }
+
+            100% {
+                transform: translate(-50%, -50%) scale(1.8);
+                opacity: 0;
+            }
+        }
+
+        .credit {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 300;
+            letter-spacing: 1px;
+            opacity: 0;
+        }
+
+        /* ============================================================
+           RESPONSIVE
+           ============================================================ */
+        @media (max-width: 768px) {
+            .proscons-container {
+                grid-template-columns: 1fr;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #component-slots {
+                gap: 10px;
+            }
+
+            .component-slot {
+                padding: 6px 12px;
+            }
+
+            .slot-label {
+                display: none;
+            }
+
+            .label-text {
+                font-size: 10px;
+                padding: 3px 8px;
+            }
+
+            .label-line {
+                width: 30px;
+            }
+
+            .label-item.side-top .label-line,
+            .label-item.side-bottom .label-line {
+                width: 1px;
+                height: 30px;
+            }
+        }
+
+        /* ============================================================
+           SECTION 8 — INTERACTIVE SIMULATION
+           ============================================================ */
+        #section-simulation {
+            padding: 80px 0 40px;
+            min-height: auto;
+            display: block;
+        }
+
+        .sim-heading {
+            text-align: center;
+            margin-bottom: 50px;
+            padding: 0 5vw;
+        }
+
+        .sim-heading h2 {
+            font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 30%, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+        }
+
+        .sim-heading p {
+            font-size: 1.05rem;
+            color: var(--text-dim);
+            font-weight: 300;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .sim-container {
+            display: flex;
+            gap: 0;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: 620px;
+            padding: 0 20px;
+        }
+
+        /* --- LEFT PANEL: Device View --- */
+        .sim-device-panel {
+            width: 38%;
+            flex-shrink: 0;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sim-device-title {
+            font-size: 0.8rem;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        /* HC-SR04 illustration */
+        .sim-sensor {
+            position: relative;
+            width: 180px;
+            height: 90px;
+            background: linear-gradient(180deg, #1a3a4a 0%, #0d2230 100%);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 32px;
+        }
+
+        .sim-sensor-label {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65rem;
+            font-weight: 500;
+            color: var(--primary);
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        .sim-transducer {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #334455 30%, #1a2a35 100%);
+            border: 2px solid rgba(0, 212, 255, 0.35);
+            position: relative;
+            cursor: help;
+        }
+
+        .sim-transducer::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #556677 0%, #334455 100%);
+        }
+
+        /* Pulse rings from transmitter */
+        .sim-pulse-ring {
+            position: absolute;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            opacity: 0;
+            pointer-events: none;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .sim-pulse-ring.active {
+            animation: sim-ring-expand 1.2s ease-out forwards;
+        }
+
+        @keyframes sim-ring-expand {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+        }
+
+        .sim-pulse-ring.echo {
+            border-color: #ff9900;
+        }
+
+        .sim-pulse-ring.echo.active {
+            animation: sim-ring-echo 1.2s ease-out forwards;
+        }
+
+        @keyframes sim-ring-echo {
+            0% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+            30% { opacity: 0.7; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+
+        /* Connecting wires */
+        .sim-wires {
+            width: 100%;
+            height: 30px;
+            position: relative;
+        }
+
+        .sim-wire {
+            position: absolute;
+            width: 2px;
+            height: 100%;
+            border-radius: 1px;
+        }
+
+        /* Arduino illustration */
+        .sim-arduino {
+            width: 160px;
+            height: 50px;
+            background: linear-gradient(180deg, #1a5a3a 0%, #0d3520 100%);
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 136, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: help;
+        }
+
+        .sim-arduino-label {
+            font-size: 0.6rem;
+            font-weight: 600;
+            color: rgba(0, 255, 136, 0.7);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+
+
+        /* OLED display */
+        .sim-oled-wrapper {
+            position: relative;
+            cursor: help;
+        }
+
+        .sim-oled {
+            width: 190px;
+            height: 100px;
+            background: #000;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.08), inset 0 0 30px rgba(0, 0, 0, 0.5);
+            padding: 10px 14px;
+            font-family: 'Courier New', monospace;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sim-oled::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 255, 136, 0.03) 2px,
+                rgba(0, 255, 136, 0.03) 4px
+            );
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .sim-oled-line {
+            font-size: 0.72rem;
+            color: #00ffcc;
+            line-height: 1.8;
+            letter-spacing: 0.5px;
+            position: relative;
+            z-index: 1;
+            white-space: nowrap;
+            text-shadow: 0 0 6px rgba(0, 255, 200, 0.4);
+        }
+
+        .sim-oled-bar {
+            display: flex;
+            gap: 2px;
+            margin-top: 6px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .sim-oled-bar-seg {
+            width: 10px;
+            height: 8px;
+            background: rgba(0, 255, 136, 0.12);
+            border-radius: 1px;
+        }
+
+        .sim-oled-bar-seg.filled {
+            background: #00ff88;
+            box-shadow: 0 0 4px rgba(0, 255, 136, 0.5);
+        }
+
+        /* --- RIGHT PANEL: Simulation View --- */
+        .sim-canvas-panel {
+            flex: 1;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            margin-left: -1px;
+            position: relative;
+            overflow: hidden;
+            min-height: 500px;
+        }
+
+        .sim-canvas-panel canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* --- CONTROLS BAR --- */
+        .sim-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 24px auto 0;
+            padding: 0 20px;
+        }
+
+        .sim-control-group {
+            flex: 1;
+            min-width: 250px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 20px 22px;
+        }
+
+        .sim-control-label {
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .sim-control-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 10px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sim-control-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sim-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .sim-slider.water-slider {
+            height: 6px;
+            background: linear-gradient(90deg, rgba(0, 100, 200, 0.15), rgba(0, 180, 255, 0.25), rgba(0, 100, 200, 0.15));
+            border: 1px solid rgba(0, 150, 255, 0.2);
+        }
+
+        .sim-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            box-shadow: 0 0 10px var(--primary-glow);
+            cursor: pointer;
+        }
+
+        .sim-slider.water-slider::-webkit-slider-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #66d4ff, #0088cc);
+            box-shadow: 0 0 14px rgba(0, 150, 255, 0.5), 0 0 30px rgba(0, 120, 220, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .sim-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            box-shadow: 0 0 10px var(--primary-glow);
+            border: none;
+            cursor: pointer;
+        }
+
+        .sim-slider.water-slider::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #66d4ff, #0088cc);
+            box-shadow: 0 0 14px rgba(0, 150, 255, 0.5), 0 0 30px rgba(0, 120, 220, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* Buttons */
+        .sim-btn {
+            padding: 10px 22px;
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            background: var(--glass-bg);
+            color: var(--text);
+            font-family: var(--font);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            letter-spacing: 0.5px;
+        }
+
+        .sim-btn:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.15);
+        }
+
+        .sim-btn.active {
+            background: rgba(0, 212, 255, 0.12);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .sim-btn-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        /* Toggle switch */
+        .sim-toggle {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            flex-shrink: 0;
+        }
+
+        .sim-toggle.on {
+            background: rgba(0, 212, 255, 0.25);
+            border-color: var(--primary);
+        }
+
+        .sim-toggle::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            transition: all 0.3s;
+        }
+
+        .sim-toggle.on::after {
+            left: 23px;
+            background: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        /* --- BOTTOM PANELS --- */
+        .sim-bottom-panels {
+            display: flex;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 20px auto 0;
+            padding: 0 20px;
+        }
+
+        .sim-formula-panel {
+            flex: 2;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 24px 28px;
+        }
+
+        .sim-formula-title {
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .sim-formula-line {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            line-height: 2;
+        }
+
+        .sim-formula-line .val {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .sim-formula-line .note {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-style: italic;
+        }
+
+        .sim-accuracy-panel {
+            flex: 1;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .sim-accuracy-title {
+            font-size: 0.7rem;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .sim-accuracy-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--success);
+            margin-bottom: 6px;
+        }
+
+        .sim-accuracy-note {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* Tooltip */
+        .sim-tooltip {
+            position: absolute;
+            background: rgba(10, 10, 15, 0.95);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            max-width: 260px;
+            line-height: 1.5;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .sim-tooltip.visible {
+            opacity: 1;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .sim-container {
+                flex-direction: column;
+            }
+
+            .sim-device-panel {
+                width: 100%;
+            }
+
+            .sim-canvas-panel {
+                margin-left: 0;
+                margin-top: -1px;
+                min-height: 350px;
+            }
+
+            .sim-bottom-panels {
+                flex-direction: column;
+            }
+
+            .sim-controls {
+                flex-direction: column;
+            }
+
+            .sim-control-group {
+                min-width: unset;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- ============================================================
+         LOADING SCREEN
+         ============================================================ -->
+    <div id="loading-screen">
+        <div class="loading-title">Loading Experience</div>
+        <div class="loading-bar-track">
+            <div class="loading-bar-fill" id="loading-bar"></div>
+        </div>
+        <div class="loading-percent" id="loading-percent">0%</div>
+    </div>
+
+    <!-- CUSTOM CURSOR -->
+    <div id="custom-cursor"></div>
+
+    <!-- SCROLL PROGRESS BAR -->
+    <div id="scroll-progress"></div>
+
+    <!-- COMPONENT SLOTS (persistent top bar, appear after each reveal) -->
+    <div id="component-slots">
+        <div class="component-slot" id="slot-sensor">
+            <div class="slot-dot sensor"></div>
+            <span class="slot-label">HC-SR04</span>
+        </div>
+        <div class="component-slot" id="slot-arduino">
+            <div class="slot-dot arduino"></div>
+            <span class="slot-label">Arduino Nano</span>
+        </div>
+        <div class="component-slot" id="slot-oled">
+            <div class="slot-dot oled"></div>
+            <span class="slot-label">OLED Display</span>
+        </div>
+    </div>
+
+    <!-- SHOCKWAVE OVERLAY (for assembly) -->
+    <div id="shockwave"></div>
+
+    <!-- COMPONENT NAME OVERLAYS -->
+    <div class="component-name-overlay" id="name-sensor">HC-SR04 Ultrasonic Sensor</div>
+    <div class="component-name-overlay" id="name-arduino">Arduino Nano</div>
+    <div class="component-name-overlay" id="name-oled">OLED Display</div>
+
+    <!-- ASSEMBLY TITLE -->
+    <h2 id="assembly-title">Bringing It All Together</h2>
+
+    <!-- THREE.JS CANVAS -->
+    <canvas id="three-canvas"></canvas>
+
+    <!-- ============================================================
+         MAIN SCROLL CONTENT
+         ============================================================ -->
+    <main id="scroll-content">
+
+        <!-- SECTION 1: HOOK QUESTIONS -->
+        <section id="section-hook" class="section section-pinned">
+            <div class="hook-question" id="hook-q1">
+                <h2>Have you ever wondered how the parking assistance system in a car works?</h2>
+            </div>
+            <div class="hook-question" id="hook-q2">
+                <h2>Have you ever wondered how industries detect deformations in their products?</h2>
+            </div>
+            <div class="hook-question" id="hook-q3">
+                <h2>Have you ever wondered how robots navigate without bumping into walls?</h2>
+            </div>
+        </section>
+
+        <!-- SECTION 2: THE ANSWER -->
+        <section id="section-answer" class="section section-pinned">
+            <div class="answer-content">
+                <h1 id="answer-main">It's all because of Ultrasonic Devices.</h1>
+                <p id="answer-sub">We built a simple Ultrasonic Distance Measurement Device to detect the water level at a certain point and display the water level as it rises or lowers within the threshold and notify the user.</p>
+            </div>
+        </section>
+
+        <!-- SECTION 3: COMPONENTS INTRODUCTION -->
+        <section id="section-intro" class="section">
+            <div class="intro-content">
+                <h2 id="intro-heading">What's inside our device?</h2>
+                <p id="intro-subtitle">Three key components working in harmony.</p>
+            </div>
+        </section>
+
+        <!-- SECTION 4a: HC-SR04 SENSOR REVEAL -->
+        <section id="section-sensor" class="section section-pinned component-section"></section>
+
+        <!-- SECTION 4b: ARDUINO NANO REVEAL -->
+        <section id="section-arduino" class="section section-pinned component-section"></section>
+
+        <!-- SECTION 4c: OLED DISPLAY REVEAL -->
+        <section id="section-oled" class="section section-pinned component-section"></section>
+
+        <!-- SECTION 5: ASSEMBLY EXPLOSION VIEW -->
+        <section id="section-assembly" class="section section-pinned component-section"></section>
+
+        <!-- SECTION 6: FEATURES -->
+        <section id="section-features" class="section">
+            <div style="width:100%;">
+                <div class="features-heading">
+                    <h2>Features</h2>
+                </div>
+                <div class="features-grid">
+                    <!-- Card 1: from left -->
+                    <div class="feature-card from-left" id="feat-1">
+                        <div class="feature-icon">↔</div>
+                        <h3>Measures 2 cm to 400 cm</h3>
+                        <p>Versatile range suitable for most short-to-medium distance measurement applications.</p>
+                    </div>
+                    <!-- Card 2: from right -->
+                    <div class="feature-card from-right" id="feat-2">
+                        <div class="feature-icon">◐</div>
+                        <h3>Works in Complete Darkness</h3>
+                        <p>Uses sound waves instead of light, making it reliable in any lighting condition.</p>
+                    </div>
+                    <!-- Card 3: from left -->
+                    <div class="feature-card from-left" id="feat-3">
+                        <div class="feature-icon">))</div>
+                        <h3>Echo Principle (Time-of-Flight)</h3>
+                        <p>Emits an ultrasonic pulse and measures the time for the echo to return.</p>
+                    </div>
+                    <!-- Card 4: from right -->
+                    <div class="feature-card from-right" id="feat-4">
+                        <div class="feature-icon">⚡</div>
+                        <h3>Speed of Sound: 343 m/s</h3>
+                        <p>Uses the known speed of sound in air to calculate precise distances.</p>
+                    </div>
+                    <!-- Card 5: from left -->
+                    <div class="feature-card from-left" id="feat-5">
+                        <div class="feature-icon">⊘</div>
+                        <h3>Non-Contact Measurement</h3>
+                        <p>Measures distance without physically touching the target object.</p>
+                    </div>
+                    <!-- Card 6: from right -->
+                    <div class="feature-card from-right" id="feat-6">
+                        <div class="feature-icon">▣</div>
+                        <h3>Real-Time OLED Display</h3>
+                        <p>Instantly shows the measured distance on a crisp 128×64 OLED screen.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 7: ADVANTAGES & DISADVANTAGES -->
+        <section id="section-proscons" class="section">
+            <div style="width: 100%;">
+                <div class="proscons-heading">
+                    <h2>Advantages & Disadvantages</h2>
+                </div>
+                <div class="proscons-container">
+                    <!-- ADVANTAGES -->
+                    <div class="pros-column" id="pros-col">
+                        <div class="column-title green">
+                            <span>✓</span> Advantages
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check green">✓</span>
+                            <p>High accuracy for short to medium range</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check green">✓</span>
+                            <p>Works in complete darkness</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check green">✓</span>
+                            <p>Low cost and easy to integrate</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check green">✓</span>
+                            <p>No physical contact with the object needed</p>
+                        </div>
+                    </div>
+                    <!-- DISADVANTAGES -->
+                    <div class="cons-column" id="cons-col">
+                        <div class="column-title red">
+                            <span>✗</span> Disadvantages
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check red">✗</span>
+                            <p>Signal weakens significantly over long distances</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check red">✗</span>
+                            <p>Soft or angled surfaces scatter the echo</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check red">✗</span>
+                            <p>Affected by temperature and humidity changes</p>
+                        </div>
+                        <div class="proscon-card">
+                            <span class="check red">✗</span>
+                            <p>Narrow detection cone limits coverage area</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 8: INTERACTIVE SIMULATION -->
+        <section id="section-simulation">
+            <div class="sim-heading">
+                <h2>Interactive Simulation</h2>
+                <p>Experience how ultrasonic distance measurement works — adjust the water level and watch the physics in real-time.</p>
+            </div>
+
+            <div class="sim-container">
+                <!-- LEFT PANEL — Device View -->
+                <div class="sim-device-panel">
+                    <div class="sim-device-title">Device View</div>
+
+                    <!-- HC-SR04 Sensor -->
+                    <div class="sim-sensor" id="sim-sensor-hw">
+                        <span class="sim-sensor-label">HC-SR04 Ultrasonic Sensor</span>
+                        <!-- Transmitter -->
+                        <div class="sim-transducer" id="sim-transmitter" data-tooltip="Transmitter: Sends 40kHz ultrasonic burst (10µs trigger pulse)">
+                            <div class="sim-pulse-ring" id="sim-tx-ring1"></div>
+                            <div class="sim-pulse-ring" id="sim-tx-ring2"></div>
+                            <div class="sim-pulse-ring" id="sim-tx-ring3"></div>
+                        </div>
+                        <!-- Receiver -->
+                        <div class="sim-transducer" id="sim-receiver" data-tooltip="Receiver: Detects returning echo, outputs HIGH pulse proportional to distance">
+                            <div class="sim-pulse-ring echo" id="sim-rx-ring1"></div>
+                            <div class="sim-pulse-ring echo" id="sim-rx-ring2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Wires -->
+                    <div class="sim-wires">
+                        <div class="sim-wire" style="left: 30%; background: #ff4444;"></div>
+                        <div class="sim-wire" style="left: 42%; background: #ffaa00;"></div>
+                        <div class="sim-wire" style="left: 54%; background: #44cc44;"></div>
+                        <div class="sim-wire" style="left: 66%; background: #4488ff;"></div>
+                    </div>
+
+                    <!-- Arduino Nano -->
+                    <div class="sim-arduino" id="sim-arduino-hw" data-tooltip="Arduino Nano — Runs the measurement loop at ~10Hz, triggers HC-SR04 and reads Echo pin">
+                        <span class="sim-arduino-label">Arduino Nano</span>
+                    </div>
+
+                    <!-- Wires -->
+                    <div class="sim-wires">
+                        <div class="sim-wire" style="left: 40%; background: #ffaa00;"></div>
+                        <div class="sim-wire" style="left: 55%; background: #44cc44;"></div>
+                    </div>
+
+                    <!-- OLED Display -->
+                    <div class="sim-oled-wrapper" id="sim-oled-hw" data-tooltip="128×64 OLED Display — Shows real-time distance via I2C protocol (SDA/SCL)">
+                        <div class="sim-oled" id="sim-oled-screen">
+                            <div class="sim-oled-line" id="sim-oled-line1">Distance:</div>
+                            <div class="sim-oled-line" id="sim-oled-line2">  --.- cm</div>
+                            <div class="sim-oled-bar" id="sim-oled-bar"></div>
+                        </div>
+                    </div>
+
+                    <!-- ToF readout -->
+                    <div style="font-size: 0.75rem; color: var(--text-muted); letter-spacing: 1px; margin-top: 4px; font-variant-numeric: tabular-nums;">
+                        ToF: <span id="sim-tof-device" style="color: var(--primary);">--- µs</span>
+                    </div>
+
+                    <!-- Tooltip element -->
+                    <div class="sim-tooltip" id="sim-tooltip"></div>
+                </div>
+
+                <!-- RIGHT PANEL — Simulation View -->
+                <div class="sim-canvas-panel">
+                    <canvas id="sim-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- CONTROLS -->
+            <div class="sim-controls">
+                <!-- Distance Slider -->
+                <div class="sim-control-group">
+                    <div class="sim-control-label">Water Level Distance</div>
+                    <div class="sim-control-value"><span id="sim-dist-val">100.0</span> cm</div>
+                    <input type="range" class="sim-slider water-slider" id="sim-dist-slider" min="2" max="400" value="100" step="0.1">
+                    <div class="sim-control-sub">Travel time: <span id="sim-time-val">583</span> µs</div>
+                </div>
+
+                <!-- Actions -->
+                <div class="sim-control-group">
+                    <div class="sim-control-label">Controls</div>
+                    <div class="sim-btn-row" style="margin-bottom: 14px;">
+                        <button class="sim-btn" id="sim-ping-btn">⚡ Send Ping</button>
+                        <button class="sim-btn" id="sim-auto-btn">▶ Auto Mode</button>
+                    </div>
+                    <div class="sim-btn-row">
+                        <div class="sim-toggle" id="sim-noise-toggle"></div>
+                        <span style="font-size: 0.8rem; color: var(--text-dim);">Simulate Sensor Noise</span>
+                    </div>
+                </div>
+
+                <!-- Speed of Sound -->
+                <div class="sim-control-group">
+                    <div class="sim-control-label">Environmental Conditions</div>
+                    <div class="sim-control-value"><span id="sim-speed-val">343</span> m/s</div>
+                    <input type="range" class="sim-slider" id="sim-speed-slider" min="331" max="349" value="343" step="1">
+                    <div class="sim-control-sub">Temperature: <span id="sim-temp-val">20</span>°C</div>
+                </div>
+            </div>
+
+            <!-- BOTTOM PANELS: Formula + Accuracy -->
+            <div class="sim-bottom-panels">
+                <div class="sim-formula-panel">
+                    <div class="sim-formula-title">How It Calculates</div>
+                    <div class="sim-formula-line">Distance = (Speed × Time) ÷ 2</div>
+                    <div class="sim-formula-line">= (<span class="val" id="sim-f-speed">343</span> m/s × <span class="val" id="sim-f-time">583</span> µs) ÷ 2</div>
+                    <div class="sim-formula-line">= <span class="val" id="sim-f-result">100.0</span> cm</div>
+                    <div class="sim-formula-line"><span class="note">÷ 2 because sound travels TO object AND back (round trip)</span></div>
+                </div>
+                <div class="sim-accuracy-panel">
+                    <div class="sim-accuracy-title">Sensor Accuracy</div>
+                    <div class="sim-accuracy-value">± 3mm</div>
+                    <div class="sim-accuracy-note">Accuracy band of ±0.3 cm is visualized around the measured distance on the simulation.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 9: CONCLUSION -->
+        <section id="section-conclusion" class="section">
+            <div>
+                <p class="conclusion-text">
+                    From parking sensors to robotic navigation, ultrasonic technology
+                    is silently shaping the world around us. Our device brings this
+                    principle to life — <em>one pulse at a time</em>.
+                </p>
+                <div class="sonar-wrapper" id="sonar-wrapper">
+                    <div class="sonar-ring"></div>
+                    <div class="sonar-ring"></div>
+                    <div class="sonar-ring"></div>
+                    <div class="sonar-ring"></div>
+                    <div class="sonar-ring"></div>
+                    <div class="sonar-center"></div>
+                </div>
+                <p class="credit" id="credit-line">Built with curiosity and sound waves.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================================
+         THREE.JS via Import Map (ES Modules)
+         ============================================================ -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        // ================================================================
+        // IMPORTS
+        // ================================================================
+        import * as THREE from 'three';
+        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+        import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // ================================================================
+        // GSAP GLOBALS (loaded via CDN script tags)
+        // ================================================================
+        const { gsap, ScrollTrigger } = window;
+        gsap.registerPlugin(ScrollTrigger);
+
+        // ================================================================
+        // CONFIGURATION
+        // ================================================================
+        const CONFIG = {
+            // Model paths — SWAP: replace paths if your files are in different locations
+            models: {
+                sensor: {
+                    mtl: './HC-SR04/HC-SR04.mtl',          // SWAP: path to HC-SR04 MTL
+                    obj: './HC-SR04/HC-SR04.obj',          // SWAP: path to HC-SR04 OBJ
+                    dir: './HC-SR04/'
+                },
+                arduino: {
+                    mtl: './Arduino-Nano/arduino_nano.mtl', // SWAP: path to Arduino Nano MTL
+                    obj: './Arduino-Nano/arduino_nano.obj', // SWAP: path to Arduino Nano OBJ
+                    dir: './Arduino-Nano/'
+                },
+                oled: {
+                    mtl: './OLED-Display/oled_display.mtl', // SWAP: path to OLED Display MTL
+                    obj: './OLED-Display/oled_display.obj', // SWAP: path to OLED Display OBJ
+                    dir: './OLED-Display/'
+                },
+                assembly: './Final_model.glb'               // SWAP: path to assembled device GLB
+            },
+
+            // Camera positions for component viewing
+            componentCamera: { x: 0, y: 0.5, z: 5 },
+
+            // Isometric camera positions for assembly orbiting
+            isoViews: [
+                { x: 6, y: 5, z: 6 },    // SW — front-left elevated
+                { x: -6, y: 5, z: 6 },   // SE — front-right elevated
+                { x: -6, y: 5, z: -6 },  // NE — back-right elevated
+                { x: 6, y: 5, z: -6 },   // NW — back-left elevated
+            ],
+
+            // Label data: 3D anchor positions in GROUP-local space.
+            // These vectors are projected to screen coords every frame.
+            // The model is normalized to ~3 units, so coords are in ±1.5 range.
+            // ADJUST: Tweak x/y/z to place labels on the correct model feature.
+            labels: {
+                sensor: [
+                    // With Rx(-PI/2): transducer faces point +Z (at camera)
+                    // X = left/right, Y = up/down, Z = toward/away from camera
+                    { text: 'Transmitter', anchor: [-0.95, 0.25, 0.4], side: 'left' },
+                    { text: 'Receiver', anchor: [0.95, 0.25, 0.4], side: 'right' },
+                    // Pin labels — staggered vertically so they don't overlap.
+                    // Dots stay near actual pins; each label gets its own Y level.
+                    // Physical pin order (left→right): VCC, Trig, Echo, GND
+                    { text: 'VCC (+5V)', anchor: [-0.21, -0.73, 0.0], side: 'left' },
+                    { text: 'Trig Pin', anchor: [-0.075, -0.5, 0.0], side: 'top' },
+                    { text: 'Echo Pin', anchor: [0.08, -0.7, 0.0], side: 'bottom' },
+                    { text: 'GND', anchor: [0.21, -0.7, 0.0], side: 'right' },
+                    { text: 'Crystal Oscillator', anchor: [-0.0, 0.7, 0.1], side: 'top' },
+                ],
+                arduino: [
+                    // With Rx(-PI/6): board tilted ~30° from vertical, component side visible
+                    // X = along board length, Y = roughly up, Z = toward camera
+                    { text: 'ATmega328P', anchor: [-0.35, -0.25, 0.25], side: 'right' },
+                    { text: 'USB Port', anchor: [-1.2, 0.05, 0.15], side: 'left' },
+                    { text: 'Digital Pins', anchor: [-0.6, 0.4, 0.1], side: 'top' },
+                    { text: 'Analog Pins', anchor: [0.22, -0.52, 0.1], side: 'bottom' },
+                    { text: 'Power Pins', anchor: [-1.07, 0.43, 0.1], side: 'left' },
+                    { text: 'Reset Button', anchor: [0.3, 0.1, 0.25], side: 'right' },
+                    { text: 'Power Pins', anchor: [-1.2, -0.48, 0.1], side: 'left' },
+                ],
+                oled: [
+                    // With Rx(0): native orientation, display face at +Z
+                    // X = left/right, Y = up/down, Z = toward camera (display face)
+                    { text: 'Display (128×64)', anchor: [0.0, 0.25, 0.15], side: 'right' },
+                    { text: 'SDA Pin', anchor: [-0.4, 1.39, 0.0], side: 'left' },
+                    { text: 'SCL Pin', anchor: [-0.15, 1.39, 0.0], side: 'bottom' },
+                    { text: 'VCC', anchor: [0.15, 1.39, 0.0], side: 'bottom' },
+                    { text: 'GND', anchor: [0.44, 1.39, 0.0], side: 'right' },
+                ],
+            },
+
+            // 3D model target scale (normalise to this bounding size)
+            modelNormSize: 3,
+
+            // Starfield
+            starCount: 700,
+        };
+
+        // ================================================================
+        // THREE.JS GLOBALS
+        // ================================================================
+        let renderer, scene, camera;
+        let starfield;
+
+        // Component groups (added to scene, visibility toggled)
+        let sensorGroup = new THREE.Group();
+        let arduinoGroup = new THREE.Group();
+        let oledGroup = new THREE.Group();
+        let assemblyGroup = new THREE.Group();
+
+        // Mesh lists for animation
+        let sensorMeshes = [];
+        let arduinoMeshes = [];
+        let oledMeshes = [];
+        let assemblyMainParts = [];
+        let assemblyWires = [];
+
+        // Labels containers (created dynamically)
+        let labelsContainers = {};
+
+        // Label tracking: { componentKey: [{el, anchor: THREE.Vector3}] }
+        let labelTrackers = {};
+
+        // State tracking
+        const state = {
+            activeComponent: null,
+            assemblyAutoRotate: false,
+        };
+
+        // ================================================================
+        // LOADING MANAGER
+        // ================================================================
+        const loadingManager = new THREE.LoadingManager();
+        const loadingBar = document.getElementById('loading-bar');
+        const loadingPercent = document.getElementById('loading-percent');
+        const loadingScreen = document.getElementById('loading-screen');
+
+        loadingManager.onProgress = (url, loaded, total) => {
+            const pct = Math.round((loaded / total) * 100);
+            loadingBar.style.width = pct + '%';
+            loadingPercent.textContent = pct + '%';
+        };
+
+        loadingManager.onLoad = () => {
+            loadingBar.style.width = '100%';
+            loadingPercent.textContent = '100%';
+            setTimeout(() => {
+                gsap.to(loadingScreen, {
+                    opacity: 0,
+                    duration: 0.8,
+                    ease: 'power2.inOut',
+                    onComplete: () => {
+                        loadingScreen.style.display = 'none';
+                        initAllAnimations();
+                    }
+                });
+            }, 400);
+        };
+
+        loadingManager.onError = (url) => {
+            console.error('Error loading:', url);
+        };
+
+        // ================================================================
+        // UTILITY: NORMALIZE MODEL
+        // Uses a wrapper/pivot group pattern to avoid transform chain issues.
+        // rotation: {x, y, z} — world-space rotation angles (radians).
+        //   Applied in world-space order: first Rx, then Ry, then Rz.
+        //   Uses quaternions to avoid Euler gimbal-lock / intrinsic-order issues.
+        // Returns the pivot group that should be added to the scene.
+        // ================================================================
+        function normalizeModel(loadedObj, parentGroup, targetSize = CONFIG.modelNormSize, rotation = { x: -Math.PI / 2, y: 0, z: 0 }) {
+            // Create pivot group: rotation correction + centering + scaling
+            const pivot = new THREE.Group();
+            pivot.add(loadedObj);
+
+            // Per-model rotation using quaternions for world-space application.
+            // World-space order: first rotate around world X, then world Y, then world Z.
+            const rx = rotation.x || 0, ry = rotation.y || 0, rz = rotation.z || 0;
+            const q = new THREE.Quaternion();
+            if (rx !== 0 || ry !== 0 || rz !== 0) {
+                const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rx);
+                const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+                const qz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rz);
+                // Compose: q = Rz * Ry * Rx  (rightmost applied first = world-space order)
+                q.copy(qx);
+                if (ry !== 0) q.premultiply(qy);
+                if (rz !== 0) q.premultiply(qz);
+            }
+            loadedObj.quaternion.copy(q);
+            loadedObj.updateMatrixWorld(true);
+
+            // Compute world-space bounds after rotation
+            const box = new THREE.Box3().setFromObject(pivot);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z);
+
+            if (maxDim === 0) {
+                console.warn('Model has zero bounding box — skipping normalization');
+                parentGroup.add(pivot);
+                return pivot;
+            }
+
+            const scaleFactor = targetSize / maxDim;
+
+            // Center by shifting the loaded object inside the pivot
+            loadedObj.position.sub(center);
+            loadedObj.updateMatrixWorld(true);
+
+            // Scale the pivot itself (keeps child positions clean)
+            pivot.scale.set(scaleFactor, scaleFactor, scaleFactor);
+            pivot.updateMatrixWorld(true);
+
+            parentGroup.add(pivot);
+            return pivot;
+        }
+
+        // ================================================================
+        // UTILITY: COLLECT MESHES from a loaded model
+        // ================================================================
+        function collectMeshes(group) {
+            const meshes = [];
+            group.traverse((child) => {
+                if (child.isMesh) {
+                    meshes.push(child);
+                }
+            });
+            return meshes;
+        }
+
+        // ================================================================
+        // UTILITY: SCATTER MESHES (for explosion effect)
+        // Computes each mesh's centroid from its geometry bounding box,
+        // uses it as scatter direction. Stores original pos & scattered pos.
+        // ================================================================
+        function scatterMeshes(meshes, radius = 6) {
+            meshes.forEach((mesh, i) => {
+                // Store the original local position
+                mesh.userData.originalPos = mesh.position.clone();
+
+                // Compute the mesh's geometry centroid for scatter direction
+                if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+                const geoCentroid = new THREE.Vector3();
+                mesh.geometry.boundingBox.getCenter(geoCentroid);
+                // Transform centroid to the mesh's local space
+                geoCentroid.add(mesh.position);
+
+                // Scatter direction: from model center outward through this mesh's centroid
+                const dir = geoCentroid.clone().normalize();
+                if (dir.length() < 0.001) {
+                    // If mesh is at center, use a random direction
+                    dir.set(
+                        Math.random() - 0.5,
+                        Math.random() - 0.5,
+                        Math.random() - 0.5
+                    ).normalize();
+                }
+
+                const dist = radius + Math.random() * radius * 0.4;
+                const offset = dir.multiplyScalar(dist);
+
+                // Move mesh to scattered position
+                mesh.position.add(offset);
+                mesh.userData.scatterOffset = offset.clone();
+            });
+        }
+
+        // ================================================================
+        // THREE.JS SCENE SETUP
+        // ================================================================
+        function initThreeJS() {
+            const canvas = document.getElementById('three-canvas');
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 0);
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+            camera.position.set(0, 0.5, 5);
+
+            // --- Lighting: 3-point setup ---
+            // Key light (warm white, front-right)
+            const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.4);
+            keyLight.position.set(5, 5, 5);
+            scene.add(keyLight);
+
+            // Fill light (cool blue, left)
+            const fillLight = new THREE.DirectionalLight(0x88ccff, 0.6);
+            fillLight.position.set(-5, 3, 2);
+            scene.add(fillLight);
+
+            // Rim light (white, behind)
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            rimLight.position.set(0, 4, -6);
+            scene.add(rimLight);
+
+            // Ambient light (subtle blue tint)
+            const ambient = new THREE.AmbientLight(0x1a1a3e, 0.5);
+            scene.add(ambient);
+
+            // Add component groups to scene (all hidden initially)
+            sensorGroup.visible = false;
+            arduinoGroup.visible = false;
+            oledGroup.visible = false;
+            assemblyGroup.visible = false;
+
+            scene.add(sensorGroup);
+            scene.add(arduinoGroup);
+            scene.add(oledGroup);
+            scene.add(assemblyGroup);
+
+            // --- Starfield ---
+            createStarfield();
+
+            // --- Window resize handler ---
+            window.addEventListener('resize', onResize);
+        }
+
+        function createStarfield() {
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(CONFIG.starCount * 3);
+            const sizes = new Float32Array(CONFIG.starCount);
+
+            for (let i = 0; i < CONFIG.starCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 120;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 120;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 120;
+                sizes[i] = Math.random() * 1.5 + 0.3;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            const material = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.12,
+                transparent: true,
+                opacity: 0.5,
+                sizeAttenuation: true,
+                depthWrite: false,
+            });
+
+            starfield = new THREE.Points(geometry, material);
+            scene.add(starfield);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ================================================================
+        // ASSET LOADING
+        // ================================================================
+        async function loadAllAssets() {
+            const gltfLoader = new GLTFLoader(loadingManager);
+
+            // Helper: load a single OBJ+MTL component
+            // rotation: {x, y, z} Euler angles for model-specific orientation
+            async function loadOBJComponent(modelConfig, group, label, color, rotation) {
+                try {
+                    const mtlLoader = new MTLLoader(loadingManager);
+                    mtlLoader.setPath(modelConfig.dir);
+                    const mtlFile = modelConfig.mtl.split('/').pop();
+                    const materials = await mtlLoader.loadAsync(mtlFile);
+                    materials.preload();
+
+                    const objLoader = new OBJLoader(loadingManager);
+                    objLoader.setMaterials(materials);
+                    objLoader.setPath(modelConfig.dir);
+                    const objFile = modelConfig.obj.split('/').pop();
+                    const obj = await objLoader.loadAsync(objFile);
+
+                    console.log(`Loaded ${label}: ${collectMeshes(obj).length} meshes`);
+
+                    const pivot = normalizeModel(obj, group, CONFIG.modelNormSize, rotation);
+                    const meshes = collectMeshes(pivot);
+                    scatterMeshes(meshes, 5);
+                    return meshes;
+                } catch (e) {
+                    console.error(`Failed to load ${label}:`, e);
+                    createPlaceholderBox(group, color, label);
+                    const meshes = collectMeshes(group);
+                    scatterMeshes(meshes, 5);
+                    return meshes;
+                }
+            }
+
+            // --- HC-SR04 Sensor: Rx(-90°) + Ry(180°) + Rz(180°) — front toward camera, right-side up ---
+            sensorMeshes = await loadOBJComponent(
+                CONFIG.models.sensor, sensorGroup, 'HC-SR04', 0x00d4ff,
+                { x: -Math.PI / 2, y: Math.PI, z: Math.PI }
+            );
+
+            // --- Arduino Nano: Rx(-30°) tilts board from vertical, showing component side ---
+            arduinoMeshes = await loadOBJComponent(
+                CONFIG.models.arduino, arduinoGroup, 'Arduino Nano', 0x00ff88,
+                { x: -Math.PI / 6, y: 0, z: 0 }
+            );
+
+            // --- OLED Display: no rotation, native orientation has display at +Z ---
+            oledMeshes = await loadOBJComponent(
+                CONFIG.models.oled, oledGroup, 'OLED Display', 0xa78bfa,
+                { x: 0, y: 0, z: 0 }
+            );
+
+            // --- Load Assembled Device (GLB) ---
+            try {
+                const gltf = await gltfLoader.loadAsync(CONFIG.models.assembly);
+                const assemblyScene = gltf.scene;
+
+                console.log('Assembly GLB loaded. Children:');
+                assemblyScene.traverse((child) => {
+                    if (child.isMesh) console.log('  -', child.name);
+                });
+
+                const pivot = normalizeModel(assemblyScene, assemblyGroup, 4);
+
+                // Separate wires (BézierCurve) from main parts
+                pivot.traverse((child) => {
+                    if (child.isMesh) {
+                        const name = (child.name || '').toLowerCase();
+                        if (name.includes('bézier') || name.includes('bezier') || name.includes('curve')) {
+                            assemblyWires.push(child);
+                        } else {
+                            assemblyMainParts.push(child);
+                        }
+                    }
+                });
+
+                console.log(`Assembly: ${assemblyMainParts.length} main parts, ${assemblyWires.length} wires`);
+
+                // Scatter main parts
+                scatterMeshes(assemblyMainParts, 8);
+                // Scatter wires separately (they'll animate last)
+                scatterMeshes(assemblyWires, 10);
+            } catch (e) {
+                console.error('Failed to load assembly model:', e);
+                createPlaceholderAssembly(assemblyGroup);
+                assemblyMainParts = collectMeshes(assemblyGroup);
+                scatterMeshes(assemblyMainParts, 8);
+            }
+        }
+
+        // Fallback: colored placeholder box if model fails to load
+        function createPlaceholderBox(group, color, label) {
+            const geo = new THREE.BoxGeometry(2, 0.5, 1.5);
+            const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.6 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.name = label;
+            group.add(mesh);
+        }
+
+        function createPlaceholderAssembly(group) {
+            const colors = [0x00d4ff, 0x00ff88, 0xa78bfa, 0xff8844, 0xffcc00];
+            for (let i = 0; i < 5; i++) {
+                const geo = new THREE.BoxGeometry(0.8 + Math.random(), 0.3, 0.6 + Math.random());
+                const mat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.4 });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set((Math.random() - 0.5) * 0.5, i * 0.35 - 0.7, 0);
+                group.add(mesh);
+            }
+        }
+
+        // ================================================================
+        // LABELS: Create HTML overlay containers
+        // Anchors are stored as THREE.Vector3 for per-frame 3D→2D projection.
+        // ================================================================
+        function createLabelOverlays() {
+            ['sensor', 'arduino', 'oled'].forEach((key) => {
+                const container = document.createElement('div');
+                container.id = `labels-${key}`;
+                container.className = 'labels-container';
+
+                const trackers = [];
+
+                CONFIG.labels[key].forEach((label) => {
+                    const item = document.createElement('div');
+                    item.className = `label-item side-${label.side}`;
+                    // Position will be set by projection each frame — initialise off-screen
+                    item.style.left = '-9999px';
+                    item.style.top = '-9999px';
+                    item.innerHTML = `
+                    <div class="label-dot"></div>
+                    <div class="label-line"></div>
+                    <div class="label-text">${label.text}</div>
+                `;
+                    container.appendChild(item);
+
+                    trackers.push({
+                        el: item,
+                        anchor: new THREE.Vector3(...label.anchor),
+                        side: label.side,
+                    });
+                });
+
+                document.body.appendChild(container);
+                labelsContainers[key] = container;
+                labelTrackers[key] = trackers;
+            });
+        }
+
+        // ================================================================
+        // LABELS: 3D → 2D projection (called every frame)
+        // Projects each anchor through the active component's group
+        // world matrix, then through the camera, to screen coordinates.
+        // ================================================================
+        function updateLabelPositions() {
+            const activeKey = state.activeComponent; // 'sensor' | 'arduino' | 'oled' | null
+            if (!activeKey || !labelTrackers[activeKey]) return;
+
+            // Determine the group whose world matrix contains the rotation/scale
+            const groupMap = { sensor: sensorGroup, arduino: arduinoGroup, oled: oledGroup };
+            const group = groupMap[activeKey];
+            if (!group || !group.visible) return;
+
+            const container = labelsContainers[activeKey];
+            if (!container || getComputedStyle(container).visibility === 'hidden') return;
+
+            const trackers = labelTrackers[activeKey];
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            trackers.forEach(({ el, anchor, side }) => {
+                // Clone anchor and transform through group's world matrix
+                const v = anchor.clone();
+                group.localToWorld(v);
+
+                // Project to NDC using camera
+                v.project(camera);
+
+                // NDC → screen pixels
+                const sx = (v.x * 0.5 + 0.5) * w;
+                const sy = (-v.y * 0.5 + 0.5) * h;
+
+                // Hide label if it's behind the camera
+                if (v.z > 1) {
+                    el.style.left = '-9999px';
+                    el.style.top = '-9999px';
+                    return;
+                }
+
+                el.style.left = sx + 'px';
+                el.style.top = sy + 'px';
+            });
+        }
+
+        // ================================================================
+        // CUSTOM CURSOR
+        // ================================================================
+        function initCursor() {
+            const cursor = document.getElementById('custom-cursor');
+            document.addEventListener('mousemove', (e) => {
+                gsap.to(cursor, {
+                    left: e.clientX,
+                    top: e.clientY,
+                    duration: 0.12,
+                    ease: 'power2.out',
+                    overwrite: 'auto'
+                });
+            });
+        }
+
+        // ================================================================
+        // SCROLL PROGRESS BAR
+        // ================================================================
+        function initScrollProgress() {
+            gsap.to('#scroll-progress', {
+                scaleX: 1,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: '#scroll-content',
+                    start: 'top top',
+                    end: 'bottom bottom',
+                    scrub: 0.3,
+                }
+            });
+        }
+
+        // ================================================================
+        // SECTION 1: HOOK QUESTIONS
+        // Three questions fade in one by one as the user scrolls
+        // ================================================================
+        function initSection1_Hook() {
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#section-hook',
+                    start: 'top top',
+                    end: '+=300%',
+                    pin: true,
+                    scrub: 1,
+                    markers: false,
+                }
+            });
+
+            // Question 1: fade in → hold → fade out
+            tl.to('#hook-q1', { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0);
+            tl.to('#hook-q1 h2', { y: 0, duration: 0.3 }, 0);
+            tl.to('#hook-q1', { opacity: 0, duration: 0.2 }, 0.8);
+
+            // Question 2
+            tl.to('#hook-q2', { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1);
+            tl.to('#hook-q2', { opacity: 0, duration: 0.2 }, 1.8);
+
+            // Question 3
+            tl.to('#hook-q3', { opacity: 1, duration: 0.3, ease: 'power2.out' }, 2);
+            tl.to('#hook-q3', { opacity: 0, duration: 0.2 }, 2.8);
+
+            // Add initial Y offset for fade-up effect
+            gsap.set('.hook-question h2', { y: 40 });
+            gsap.set('#hook-q2 h2', { y: 40 });
+            gsap.set('#hook-q3 h2', { y: 40 });
+
+            // Animate h2 up for q2 and q3 as well
+            tl.to('#hook-q2 h2', { y: 0, duration: 0.3 }, 1);
+            tl.to('#hook-q3 h2', { y: 0, duration: 0.3 }, 2);
+        }
+
+        // ================================================================
+        // SECTION 2: THE ANSWER
+        // Bold text bursts in with scale, then subtitle fades in
+        // ================================================================
+        function initSection2_Answer() {
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#section-answer',
+                    start: 'top top',
+                    end: '+=200%',
+                    pin: true,
+                    scrub: 1,
+                    markers: false,
+                }
+            });
+
+            // Main answer: scale from 0 to 1 with glow
+            tl.to('#answer-main', {
+                scale: 1,
+                opacity: 1,
+                duration: 0.6,
+                ease: 'back.out(1.4)',
+            }, 0);
+
+            // Subtitle: soft fade-in below
+            tl.to('#answer-sub', {
+                opacity: 1,
+                y: 0,
+                duration: 0.5,
+                ease: 'power2.out',
+            }, 0.8);
+
+            // Set initial state for subtitle
+            gsap.set('#answer-sub', { y: 30 });
+        }
+
+        // ================================================================
+        // SECTION 3: COMPONENTS INTRO
+        // Simple fade-up on scroll into view
+        // ================================================================
+        function initSection3_Intro() {
+            gsap.from('#intro-heading', {
+                opacity: 0,
+                y: 50,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-intro',
+                    start: 'top 70%',
+                    end: 'top 30%',
+                    scrub: 1,
+                }
+            });
+
+            gsap.from('#intro-subtitle', {
+                opacity: 0,
+                y: 30,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-intro',
+                    start: 'top 60%',
+                    end: 'top 25%',
+                    scrub: 1,
+                }
+            });
+        }
+
+        // ================================================================
+        // SECTION 4: COMPONENT REVEAL (reusable for all 3 components)
+        //
+        // Phases:
+        //   0-1: Parts fly in from scattered positions → assemble
+        //   1-2: Auto-rotate 360° on Y axis
+        //   2-3: Labels appear one by one
+        //   3-4: Shrink and fly to persistent top slot
+        // ================================================================
+        function initComponentReveal(config) {
+            const {
+                sectionId,       // e.g. '#section-sensor'
+                group,           // THREE.Group
+                meshes,          // Array of THREE.Mesh
+                nameOverlayId,   // e.g. '#name-sensor'
+                labelsKey,       // e.g. 'sensor'
+                slotId,          // e.g. '#slot-sensor'
+                componentKey,    // e.g. 'sensor'
+            } = config;
+
+            const labelsEl = labelsContainers[labelsKey];
+
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: sectionId,
+                    start: 'top top',
+                    end: '+=400%',
+                    pin: true,
+                    scrub: 1,
+                    markers: false,
+                    onEnter: () => {
+                        state.activeComponent = componentKey;
+                        group.visible = true;
+                        camera.position.set(CONFIG.componentCamera.x, CONFIG.componentCamera.y, CONFIG.componentCamera.z);
+                    },
+                    onLeave: () => {
+                        group.visible = false;
+                        state.activeComponent = null;
+                        if (labelsEl) { labelsEl.style.visibility = 'hidden'; labelsEl.style.opacity = '0'; }
+                    },
+                    onEnterBack: () => {
+                        state.activeComponent = componentKey;
+                        group.visible = true;
+                        camera.position.set(CONFIG.componentCamera.x, CONFIG.componentCamera.y, CONFIG.componentCamera.z);
+                    },
+                    onLeaveBack: () => {
+                        group.visible = false;
+                        state.activeComponent = null;
+                        if (labelsEl) { labelsEl.style.visibility = 'hidden'; labelsEl.style.opacity = '0'; }
+                    },
+                }
+            });
+
+            // --- Phase 0: Show component name briefly ---
+            tl.fromTo(nameOverlayId, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.15 }, 0);
+            tl.to(nameOverlayId, { opacity: 0, duration: 0.1 }, 0.3);
+
+            // --- Phase 1: Assembly (0 → 1) ---
+            // Fly each mesh from scattered position back to original
+            meshes.forEach((mesh, i) => {
+                if (!mesh.userData.originalPos) return;
+                const delay = (i / meshes.length) * 0.3;
+                tl.to(mesh.position, {
+                    x: mesh.userData.originalPos.x,
+                    y: mesh.userData.originalPos.y,
+                    z: mesh.userData.originalPos.z,
+                    duration: 0.7,
+                    ease: 'back.out(1.2)',
+                }, delay);
+            });
+
+            // --- Phase 2: 360° rotation (1 → 2) ---
+            tl.to(group.rotation, {
+                y: Math.PI * 2,
+                duration: 1,
+                ease: 'none',
+            }, 1);
+
+            // --- Phase 3: Labels appear (2 → 3) ---
+            if (labelsEl) {
+                tl.to(labelsEl, { autoAlpha: 1, duration: 0.05 }, 2);
+                const labelItems = labelsEl.querySelectorAll('.label-item');
+                labelItems.forEach((item, i) => {
+                    tl.to(item, {
+                        opacity: 1,
+                        duration: 0.1,
+                    }, 2.05 + i * 0.08);
+                });
+                // Fade out all labels before shrink phase
+                tl.to(labelsEl, { autoAlpha: 0, duration: 0.1 }, 2.9);
+            }
+
+            // --- Phase 4: Shrink to slot (3 → 4) ---
+            tl.to(group.scale, {
+                x: 0.15,
+                y: 0.15,
+                z: 0.15,
+                duration: 0.7,
+                ease: 'power3.inOut',
+            }, 3);
+
+            // Move group upward and to the side (approximating the slot's screen position)
+            let slotPos;
+            if (componentKey === 'sensor') slotPos = { x: -3, y: 3.5, z: 0 };
+            if (componentKey === 'arduino') slotPos = { x: 0, y: 3.5, z: 0 };
+            if (componentKey === 'oled') slotPos = { x: 3, y: 3.5, z: 0 };
+
+            tl.to(group.position, {
+                x: slotPos.x,
+                y: slotPos.y,
+                z: slotPos.z,
+                duration: 0.7,
+                ease: 'power3.inOut',
+            }, 3);
+
+            // Fade in CSS slot indicator
+            tl.to(slotId, { autoAlpha: 1, duration: 0.3, ease: 'power2.out' }, 3.5);
+        }
+
+        // ================================================================
+        // SECTION 5: ASSEMBLY EXPLOSION VIEW
+        //
+        // Phases:
+        //   0-1.5: Main parts converge
+        //   1.5-2: Wires snap in (finishing touch)
+        //   2-2.3: Shockwave pulse
+        //   2.3-3.3: Camera → SW isometric
+        //   3.3-4.3: Camera → SE isometric
+        //   4.3-5.3: Camera → NE isometric
+        //   5.3-6.3: Camera → NW isometric
+        // ================================================================
+        function initSection5_Assembly() {
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#section-assembly',
+                    start: 'top top',
+                    end: '+=600%',
+                    pin: true,
+                    scrub: 1,
+                    markers: false,
+                    onEnter: () => {
+                        state.activeComponent = 'assembly';
+                        assemblyGroup.visible = true;
+                        state.assemblyAutoRotate = true;
+                        camera.position.set(0, 2, 8);
+                    },
+                    onLeave: () => {
+                        assemblyGroup.visible = false;
+                        state.activeComponent = null;
+                        state.assemblyAutoRotate = false;
+                    },
+                    onEnterBack: () => {
+                        state.activeComponent = 'assembly';
+                        assemblyGroup.visible = true;
+                        state.assemblyAutoRotate = true;
+                    },
+                    onLeaveBack: () => {
+                        assemblyGroup.visible = false;
+                        state.activeComponent = null;
+                        state.assemblyAutoRotate = false;
+                    },
+                }
+            });
+
+            // Title: "Bringing It All Together"
+            tl.fromTo('#assembly-title', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.2 }, 0);
+            tl.to('#assembly-title', { opacity: 0, duration: 0.15 }, 0.5);
+
+            // --- Phase: Main parts converge (0 → 1.5) ---
+            assemblyMainParts.forEach((mesh, i) => {
+                if (!mesh.userData.originalPos) return;
+                const delay = (i / assemblyMainParts.length) * 0.8;
+                tl.to(mesh.position, {
+                    x: mesh.userData.originalPos.x,
+                    y: mesh.userData.originalPos.y,
+                    z: mesh.userData.originalPos.z,
+                    duration: 1.0,
+                    ease: 'power2.inOut',
+                }, delay);
+            });
+
+            // --- Phase: Wires snap in last (1.5 → 2) ---
+            assemblyWires.forEach((mesh, i) => {
+                if (!mesh.userData.originalPos) return;
+                const delay = 1.5 + (i / Math.max(assemblyWires.length, 1)) * 0.3;
+                tl.to(mesh.position, {
+                    x: mesh.userData.originalPos.x,
+                    y: mesh.userData.originalPos.y,
+                    z: mesh.userData.originalPos.z,
+                    duration: 0.4,
+                    ease: 'back.out(2)',
+                }, delay);
+            });
+
+            // --- Phase: Shockwave pulse (2 → 2.3) ---
+            tl.to('#shockwave', {
+                scale: 8,
+                opacity: 0.7,
+                duration: 0.1,
+            }, 2);
+            tl.to('#shockwave', {
+                scale: 25,
+                opacity: 0,
+                duration: 0.2,
+                ease: 'power2.out',
+            }, 2.1);
+
+            // --- Phase: Camera orbits through 4 isometric views (2.5 → 6.3) ---
+            const views = CONFIG.isoViews;
+            const viewStart = 2.5;
+            const viewDuration = 0.9;
+            const viewGap = 1.0;
+
+            views.forEach((view, i) => {
+                const t = viewStart + i * viewGap;
+                tl.to(camera.position, {
+                    x: view.x,
+                    y: view.y,
+                    z: view.z,
+                    duration: viewDuration,
+                    ease: 'power2.inOut',
+                }, t);
+            });
+        }
+
+        // ================================================================
+        // SECTION 6: FEATURES
+        // Cards slide in from left/right as they scroll into view
+        // ================================================================
+        function initSection6_Features() {
+            document.querySelectorAll('.feature-card').forEach((card) => {
+                const isRight = card.classList.contains('from-right');
+                gsap.to(card, {
+                    opacity: 1,
+                    x: 0,
+                    duration: 1,
+                    ease: 'power2.out',
+                    scrollTrigger: {
+                        trigger: card,
+                        start: 'top 85%',
+                        end: 'top 50%',
+                        scrub: 1,
+                    }
+                });
+            });
+        }
+
+        // ================================================================
+        // SECTION 7: ADVANTAGES & DISADVANTAGES
+        // Two columns slide in from left and right
+        // ================================================================
+        function initSection7_ProsCons() {
+            gsap.to('#pros-col', {
+                opacity: 1,
+                x: 0,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-proscons',
+                    start: 'top 80%',
+                    end: 'top 40%',
+                    scrub: 1,
+                }
+            });
+
+            gsap.to('#cons-col', {
+                opacity: 1,
+                x: 0,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-proscons',
+                    start: 'top 80%',
+                    end: 'top 40%',
+                    scrub: 1,
+                }
+            });
+        }
+
+        // ================================================================
+        // SECTION 8: INTERACTIVE SIMULATION
+        // ================================================================
+        function initSection8_Simulation() {
+            gsap.from('#section-simulation', {
+                opacity: 0,
+                y: 60,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-simulation',
+                    start: 'top 85%',
+                    end: 'top 50%',
+                    scrub: 1,
+                }
+            });
+            initUltrasonicSim();
+        }
+
+        // ================================================================
+        // ULTRASONIC SIMULATION ENGINE
+        // Self-contained — no conflicts with Three.js code above
+        // ================================================================
+        function initUltrasonicSim() {
+            // --- DOM refs ---
+            const canvas = document.getElementById('sim-canvas');
+            const ctx = canvas.getContext('2d');
+            const distSlider = document.getElementById('sim-dist-slider');
+            const speedSlider = document.getElementById('sim-speed-slider');
+            const distValEl = document.getElementById('sim-dist-val');
+            const timeValEl = document.getElementById('sim-time-val');
+            const speedValEl = document.getElementById('sim-speed-val');
+            const tempValEl = document.getElementById('sim-temp-val');
+            const tofDeviceEl = document.getElementById('sim-tof-device');
+            const oledLine1 = document.getElementById('sim-oled-line1');
+            const oledLine2 = document.getElementById('sim-oled-line2');
+            const oledBar = document.getElementById('sim-oled-bar');
+            const pingBtn = document.getElementById('sim-ping-btn');
+            const autoBtn = document.getElementById('sim-auto-btn');
+            const noiseToggle = document.getElementById('sim-noise-toggle');
+            const fSpeedEl = document.getElementById('sim-f-speed');
+            const fTimeEl = document.getElementById('sim-f-time');
+            const fResultEl = document.getElementById('sim-f-result');
+            const tooltipEl = document.getElementById('sim-tooltip');
+
+            // --- State ---
+            let distance = 100;       // cm
+            let speedOfSound = 343;   // m/s
+            let noiseEnabled = false;
+            let autoMode = false;
+            let autoInterval = null;
+            let simRunning = false;
+
+            // Pulse animation state
+            let pulses = [];          // {x, phase: 'out'|'back', startTime, speed}
+            let wallFlashAlpha = 0;
+            let lastPingTime = 0;
+
+            // OLED screen cycling
+            let oledScreen = 0;
+            let oledCycleTimer = 0;
+            const OLED_CYCLE_MS = 3000;
+
+            // --- Build OLED bar segments ---
+            oledBar.innerHTML = '';
+            for (let i = 0; i < 14; i++) {
+                const seg = document.createElement('div');
+                seg.className = 'sim-oled-bar-seg';
+                oledBar.appendChild(seg);
+            }
+
+            // --- Canvas sizing ---
+            function resizeCanvas() {
+                const panel = canvas.parentElement;
+                canvas.width = panel.clientWidth * window.devicePixelRatio;
+                canvas.height = panel.clientHeight * window.devicePixelRatio;
+                ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+            }
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // --- Physics helpers ---
+            function calcTimeMicroseconds(distCm, speedMs) {
+                // d = (v * t) / 2  =>  t = 2d / v
+                // v in cm/µs = speedMs / 10000
+                const vCmPerUs = speedMs / 10000;
+                return (2 * distCm) / vCmPerUs;
+            }
+
+            function speedToTemp(speed) {
+                // v = 331.3 + 0.606 * T  =>  T = (v - 331.3) / 0.606
+                return Math.round((speed - 331.3) / 0.606);
+            }
+
+            function getDistanceColor(d) {
+                if (d < 2 || d > 400) return { color: '#888888', label: 'OUT OF RANGE' };
+                if (d < 20) return { color: '#ff4466', label: 'VERY CLOSE' };
+                if (d < 50) return { color: '#ffcc00', label: 'CLOSE' };
+                return { color: '#00ff88', label: 'SAFE' };
+            }
+
+            // --- Update all readouts ---
+            function updateReadouts() {
+                const d = noiseEnabled ? distance + (Math.random() - 0.5) * 6 : distance;
+                const clampedD = Math.max(2, Math.min(400, d));
+                const tUs = calcTimeMicroseconds(clampedD, speedOfSound);
+
+                distValEl.textContent = clampedD.toFixed(1);
+                timeValEl.textContent = Math.round(tUs);
+                tofDeviceEl.textContent = Math.round(tUs) + ' µs';
+                speedValEl.textContent = speedOfSound;
+                tempValEl.textContent = speedToTemp(speedOfSound);
+
+                // Formula panel
+                fSpeedEl.textContent = speedOfSound;
+                fTimeEl.textContent = Math.round(tUs);
+                fResultEl.textContent = clampedD.toFixed(1);
+
+                // OLED display cycling
+                updateOLED(clampedD, tUs);
+            }
+
+            function updateOLED(d, tUs) {
+                const now = performance.now();
+                if (now - oledCycleTimer > OLED_CYCLE_MS) {
+                    oledScreen = (oledScreen + 1) % 3;
+                    oledCycleTimer = now;
+                }
+
+                if (oledScreen === 0) {
+                    oledLine1.textContent = 'Distance:';
+                    oledLine2.textContent = '  ' + d.toFixed(1) + ' cm';
+                } else if (oledScreen === 1) {
+                    oledLine1.textContent = 'Speed: ' + speedOfSound + ' m/s';
+                    oledLine2.textContent = 'Temp:  ' + speedToTemp(speedOfSound) + ' C';
+                } else {
+                    oledLine1.textContent = 'Min:  2 cm';
+                    oledLine2.textContent = 'Max:  400 cm';
+                }
+
+                // Bar graph (based on distance, 14 segments for 0-400)
+                const filled = Math.round((Math.min(d, 400) / 400) * 14);
+                const segs = oledBar.children;
+                for (let i = 0; i < segs.length; i++) {
+                    segs[i].className = 'sim-oled-bar-seg' + (i < filled ? ' filled' : '');
+                }
+            }
+
+            // --- Fire a ping ---
+            function firePing() {
+                const now = performance.now();
+                if (now - lastPingTime < 300) return; // debounce
+                lastPingTime = now;
+
+                // Trigger CSS pulse rings on transmitter
+                const txRings = document.querySelectorAll('#sim-transmitter .sim-pulse-ring');
+                txRings.forEach((r, i) => {
+                    r.classList.remove('active');
+                    void r.offsetWidth; // reflow
+                    setTimeout(() => r.classList.add('active'), i * 150);
+                });
+
+                // Add canvas pulse
+                pulses.push({
+                    phase: 'out',
+                    progress: 0,
+                    startTime: now,
+                    travelDuration: Math.max(400, distance * 3), // ms, min 400ms for visibility
+                });
+            }
+
+            function triggerEchoRings() {
+                const rxRings = document.querySelectorAll('#sim-receiver .sim-pulse-ring');
+                rxRings.forEach((r, i) => {
+                    r.classList.remove('active');
+                    void r.offsetWidth;
+                    setTimeout(() => r.classList.add('active'), i * 150);
+                });
+            }
+
+            // --- Slider events ---
+            distSlider.addEventListener('input', () => {
+                distance = parseFloat(distSlider.value);
+                updateReadouts();
+            });
+
+            speedSlider.addEventListener('input', () => {
+                speedOfSound = parseInt(speedSlider.value);
+                updateReadouts();
+            });
+
+            // --- Button events ---
+            pingBtn.addEventListener('click', () => {
+                firePing();
+            });
+
+            autoBtn.addEventListener('click', () => {
+                autoMode = !autoMode;
+                autoBtn.textContent = autoMode ? '⏸ Stop Auto' : '▶ Auto Mode';
+                autoBtn.classList.toggle('active', autoMode);
+                if (autoMode) {
+                    firePing();
+                    autoInterval = setInterval(() => {
+                        if (noiseEnabled) {
+                            // Slight random walk
+                            distance = Math.max(2, Math.min(400, distance + (Math.random() - 0.5) * 8));
+                            distSlider.value = distance;
+                        }
+                        firePing();
+                        updateReadouts();
+                    }, 2000);
+                } else {
+                    clearInterval(autoInterval);
+                    autoInterval = null;
+                }
+            });
+
+            noiseToggle.addEventListener('click', () => {
+                noiseEnabled = !noiseEnabled;
+                noiseToggle.classList.toggle('on', noiseEnabled);
+            });
+
+            // --- Tooltips ---
+            const tooltipTargets = document.querySelectorAll('[data-tooltip]');
+            tooltipTargets.forEach(el => {
+                el.addEventListener('mouseenter', (e) => {
+                    tooltipEl.textContent = el.dataset.tooltip;
+                    tooltipEl.classList.add('visible');
+                    const rect = el.getBoundingClientRect();
+                    const panelRect = el.closest('.sim-device-panel').getBoundingClientRect();
+                    tooltipEl.style.left = (rect.left - panelRect.left + rect.width / 2 - 120) + 'px';
+                    tooltipEl.style.top = (rect.top - panelRect.top - 50) + 'px';
+                });
+                el.addEventListener('mouseleave', () => {
+                    tooltipEl.classList.remove('visible');
+                });
+            });
+
+            // --- Canvas render loop ---
+            const SIM_PADDING = 60;
+            let animId = null;
+
+            function drawFrame(timestamp) {
+                const w = canvas.width / window.devicePixelRatio;
+                const h = canvas.height / window.devicePixelRatio;
+                ctx.clearRect(0, 0, w, h);
+
+                // --- Grid background ---
+                const gridSpacing = (w - SIM_PADDING * 2) / 40; // 400cm / 10cm per cell = 40 cells
+                ctx.strokeStyle = 'rgba(0, 212, 255, 0.06)';
+                ctx.lineWidth = 0.5;
+                for (let i = 0; i <= 40; i++) {
+                    const x = SIM_PADDING + i * gridSpacing;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 40);
+                    ctx.lineTo(x, h - 40);
+                    ctx.stroke();
+                }
+                for (let j = 0; j <= Math.floor((h - 80) / gridSpacing); j++) {
+                    const y = 40 + j * gridSpacing;
+                    ctx.beginPath();
+                    ctx.moveTo(SIM_PADDING, y);
+                    ctx.lineTo(w - SIM_PADDING, y);
+                    ctx.stroke();
+                }
+
+                // Scale labels
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.font = '9px Space Grotesk, sans-serif';
+                ctx.textAlign = 'center';
+                for (let i = 0; i <= 40; i += 5) {
+                    const x = SIM_PADDING + i * gridSpacing;
+                    ctx.fillText((i * 10) + 'cm', x, h - 22);
+                }
+
+                const sensorX = SIM_PADDING;
+                const centerY = h / 2;
+                const maxRange = w - SIM_PADDING * 2;
+                const obstacleX = SIM_PADDING + (distance / 400) * maxRange;
+
+                // --- Accuracy band ---
+                const bandHalf = (0.3 / 400) * maxRange;
+                ctx.fillStyle = 'rgba(0, 255, 136, 0.06)';
+                ctx.fillRect(obstacleX - bandHalf, 40, bandHalf * 2, h - 80);
+
+                // --- Distance line (dashed) ---
+                const dColor = getDistanceColor(distance);
+                ctx.strokeStyle = dColor.color;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([8, 6]);
+                ctx.globalAlpha = 0.6;
+                ctx.beginPath();
+                ctx.moveTo(sensorX + 18, centerY);
+                ctx.lineTo(obstacleX, centerY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.globalAlpha = 1;
+
+                // Distance label
+                const midX = (sensorX + 18 + obstacleX) / 2;
+                ctx.fillStyle = dColor.color;
+                ctx.font = 'bold 13px Space Grotesk, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(distance.toFixed(1) + ' cm', midX, centerY - 14);
+                ctx.font = '10px Space Grotesk, sans-serif';
+                ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                ctx.fillText(dColor.label, midX, centerY + 22);
+
+                // --- Sensor (two circles) ---
+                // Transmitter
+                ctx.beginPath();
+                ctx.arc(sensorX + 8, centerY - 14, 8, 0, Math.PI * 2);
+                ctx.fillStyle = '#1a3a4a';
+                ctx.fill();
+                ctx.strokeStyle = '#00d4ff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                // Receiver
+                ctx.beginPath();
+                ctx.arc(sensorX + 8, centerY + 14, 8, 0, Math.PI * 2);
+                ctx.fillStyle = '#1a3a4a';
+                ctx.fill();
+                ctx.strokeStyle = '#00d4ff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                // Label
+                ctx.fillStyle = 'rgba(0, 212, 255, 0.5)';
+                ctx.font = '9px Space Grotesk, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('T', sensorX + 3, centerY - 28);
+                ctx.fillText('R', sensorX + 3, centerY + 36);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fillText('HC-SR04', sensorX - 4, centerY + 55);
+
+                // --- Water surface ---
+                const wallHeight = 120;
+                const waterWidth = 20;
+                const waterLeft = obstacleX - waterWidth / 2;
+                const waterTop = centerY - wallHeight / 2;
+
+                // Water gradient fill
+                const waterGrad = ctx.createLinearGradient(waterLeft, waterTop, waterLeft, waterTop + wallHeight);
+                waterGrad.addColorStop(0, 'rgba(0, 140, 255, 0.05)');
+                waterGrad.addColorStop(0.3, 'rgba(0, 120, 220, 0.18)');
+                waterGrad.addColorStop(0.6, 'rgba(0, 80, 180, 0.28)');
+                waterGrad.addColorStop(1, 'rgba(0, 40, 120, 0.35)');
+                ctx.fillStyle = waterGrad;
+                ctx.fillRect(waterLeft, waterTop, waterWidth, wallHeight);
+
+                // Animated wave lines across the water surface
+                const waveTime = timestamp * 0.003;
+                ctx.strokeStyle = 'rgba(100, 200, 255, 0.35)';
+                ctx.lineWidth = 1;
+                for (let wy = 0; wy < wallHeight; wy += 8) {
+                    ctx.beginPath();
+                    const yPos = waterTop + wy;
+                    for (let wx = 0; wx <= waterWidth; wx += 2) {
+                        const waveOffset = Math.sin(waveTime + wy * 0.15 + wx * 0.3) * 2;
+                        if (wx === 0) {
+                            ctx.moveTo(waterLeft + wx + waveOffset, yPos);
+                        } else {
+                            ctx.lineTo(waterLeft + wx + waveOffset, yPos);
+                        }
+                    }
+                    ctx.stroke();
+                }
+
+                // Water surface shimmer edge
+                ctx.strokeStyle = 'rgba(0, 180, 255, 0.4)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                for (let wy = 0; wy <= wallHeight; wy += 1) {
+                    const yPos = waterTop + wy;
+                    const edgeWave = Math.sin(waveTime * 1.2 + wy * 0.12) * 2.5;
+                    if (wy === 0) {
+                        ctx.moveTo(waterLeft + edgeWave, yPos);
+                    } else {
+                        ctx.lineTo(waterLeft + edgeWave, yPos);
+                    }
+                }
+                ctx.stroke();
+                ctx.beginPath();
+                for (let wy = 0; wy <= wallHeight; wy += 1) {
+                    const yPos = waterTop + wy;
+                    const edgeWave = Math.sin(waveTime * 1.2 + wy * 0.12 + 1) * 2.5;
+                    if (wy === 0) {
+                        ctx.moveTo(waterLeft + waterWidth + edgeWave, yPos);
+                    } else {
+                        ctx.lineTo(waterLeft + waterWidth + edgeWave, yPos);
+                    }
+                }
+                ctx.stroke();
+
+                // Bubble particles
+                for (let b = 0; b < 4; b++) {
+                    const bubbleY = waterTop + ((waveTime * 20 + b * 37) % wallHeight);
+                    const bubbleX = waterLeft + waterWidth / 2 + Math.sin(waveTime + b * 2.5) * 5;
+                    const bubbleR = 1.5 + Math.sin(waveTime * 2 + b) * 0.5;
+                    ctx.beginPath();
+                    ctx.arc(bubbleX, bubbleY, bubbleR, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(150, 220, 255, ${0.3 + Math.sin(waveTime + b) * 0.15})`;
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                }
+
+                // Water flash on ping hit (blue tint)
+                if (wallFlashAlpha > 0) {
+                    ctx.fillStyle = `rgba(0, 150, 255, ${wallFlashAlpha * 0.6})`;
+                    ctx.fillRect(waterLeft - 4, waterTop - 4, waterWidth + 8, wallHeight + 8);
+                    // Ripple rings from impact point
+                    for (let r = 0; r < 3; r++) {
+                        const rippleScale = (1 - wallFlashAlpha) * 3 + r * 0.5;
+                        ctx.beginPath();
+                        ctx.arc(obstacleX, centerY, 6 * rippleScale, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(100, 200, 255, ${wallFlashAlpha * (1 - r * 0.3)})`;
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                    wallFlashAlpha -= 0.03;
+                }
+
+                // Label
+                ctx.fillStyle = 'rgba(100, 200, 255, 0.5)';
+                ctx.font = '9px Space Grotesk, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('WATER', obstacleX, centerY + wallHeight / 2 + 18);
+                ctx.fillStyle = 'rgba(100, 200, 255, 0.3)';
+                ctx.fillText('〰 drag slider', obstacleX, centerY + wallHeight / 2 + 32);
+
+                // --- Pulse beams ---
+                for (let i = pulses.length - 1; i >= 0; i--) {
+                    const p = pulses[i];
+                    const elapsed = timestamp - p.startTime;
+                    const totalDur = p.travelDuration;
+
+                    if (p.phase === 'out') {
+                        p.progress = Math.min(1, elapsed / totalDur);
+                        const px = sensorX + 18 + p.progress * (obstacleX - sensorX - 18);
+                        // Outgoing pulse (blue rings)
+                        const alpha = 0.8 - p.progress * 0.3;
+                        for (let r = 0; r < 3; r++) {
+                            const rOff = r * 8;
+                            const rpx = px - rOff;
+                            if (rpx > sensorX + 18) {
+                                ctx.beginPath();
+                                ctx.arc(rpx, centerY, 6 + r * 4, -Math.PI * 0.4, Math.PI * 0.4);
+                                ctx.strokeStyle = `rgba(0, 212, 255, ${alpha * (1 - r * 0.25)})`;
+                                ctx.lineWidth = 2;
+                                ctx.stroke();
+                            }
+                        }
+                        if (p.progress >= 1) {
+                            wallFlashAlpha = 0.7;
+                            p.phase = 'back';
+                            p.startTime = timestamp;
+                            p.progress = 0;
+                        }
+                    } else if (p.phase === 'back') {
+                        p.progress = Math.min(1, elapsed / totalDur);
+                        const px = obstacleX - p.progress * (obstacleX - sensorX - 18);
+                        // Returning echo (orange rings)
+                        const alpha = 0.7 - p.progress * 0.3;
+                        for (let r = 0; r < 3; r++) {
+                            const rOff = r * 8;
+                            const rpx = px + rOff;
+                            if (rpx < obstacleX) {
+                                ctx.beginPath();
+                                ctx.arc(rpx, centerY, 6 + r * 4, Math.PI * 0.6, Math.PI * 1.4);
+                                ctx.strokeStyle = `rgba(255, 153, 0, ${alpha * (1 - r * 0.25)})`;
+                                ctx.lineWidth = 2;
+                                ctx.stroke();
+                            }
+                        }
+                        if (p.progress >= 1) {
+                            triggerEchoRings();
+                            updateReadouts();
+                            pulses.splice(i, 1);
+                        }
+                    }
+                }
+
+                // --- Out of range warning ---
+                if (distance < 2 || distance > 400) {
+                    ctx.fillStyle = 'rgba(255, 68, 102, 0.15)';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.fillStyle = '#ff4466';
+                    ctx.font = 'bold 16px Space Grotesk, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('⚠ OUT OF RANGE', w / 2, 70);
+                }
+
+                animId = requestAnimationFrame(drawFrame);
+            }
+
+            // --- Intersection Observer: start/stop simulation ---
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting && !simRunning) {
+                        simRunning = true;
+                        resizeCanvas();
+                        animId = requestAnimationFrame(drawFrame);
+                        updateReadouts();
+                    } else if (!entry.isIntersecting && simRunning) {
+                        simRunning = false;
+                        if (animId) cancelAnimationFrame(animId);
+                        if (autoInterval) {
+                            clearInterval(autoInterval);
+                            autoInterval = null;
+                            autoMode = false;
+                            autoBtn.textContent = '▶ Auto Mode';
+                            autoBtn.classList.remove('active');
+                        }
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            observer.observe(document.getElementById('section-simulation'));
+
+            // Initial readout
+            updateReadouts();
+        }
+
+        // ================================================================
+        // SECTION 9: CONCLUSION
+        // Fade in + scale up, sonar ping animation
+        // ================================================================
+        function initSection9_Conclusion() {
+            gsap.to('.conclusion-text', {
+                opacity: 1,
+                scale: 1,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-conclusion',
+                    start: 'top 75%',
+                    end: 'top 40%',
+                    scrub: 1,
+                }
+            });
+
+            gsap.to('#sonar-wrapper', {
+                opacity: 1,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-conclusion',
+                    start: 'top 60%',
+                    end: 'top 30%',
+                    scrub: 1,
+                }
+            });
+
+            gsap.to('#credit-line', {
+                opacity: 1,
+                duration: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                    trigger: '#section-conclusion',
+                    start: 'top 50%',
+                    end: 'top 20%',
+                    scrub: 1,
+                }
+            });
+        }
+
+        // ================================================================
+        // MASTER ANIMATION INIT (called after loading completes)
+        // ================================================================
+        function initAllAnimations() {
+            // Create label overlays
+            createLabelOverlays();
+
+            // Init scroll progress
+            initScrollProgress();
+
+            // Init all section animations
+            initSection1_Hook();
+            initSection2_Answer();
+            initSection3_Intro();
+
+            // Component reveals (order: sensor → arduino → oled)
+            initComponentReveal({
+                sectionId: '#section-sensor',
+                group: sensorGroup,
+                meshes: sensorMeshes,
+                nameOverlayId: '#name-sensor',
+                labelsKey: 'sensor',
+                slotId: '#slot-sensor',
+                componentKey: 'sensor',
+            });
+
+            initComponentReveal({
+                sectionId: '#section-arduino',
+                group: arduinoGroup,
+                meshes: arduinoMeshes,
+                nameOverlayId: '#name-arduino',
+                labelsKey: 'arduino',
+                slotId: '#slot-arduino',
+                componentKey: 'arduino',
+            });
+
+            initComponentReveal({
+                sectionId: '#section-oled',
+                group: oledGroup,
+                meshes: oledMeshes,
+                nameOverlayId: '#name-oled',
+                labelsKey: 'oled',
+                slotId: '#slot-oled',
+                componentKey: 'oled',
+            });
+
+            initSection5_Assembly();
+            initSection6_Features();
+            initSection7_ProsCons();
+            initSection8_Simulation();
+            initSection9_Conclusion();
+
+            // Refresh ScrollTrigger after all triggers are set
+            ScrollTrigger.refresh();
+        }
+
+        // ================================================================
+        // RENDER LOOP
+        // ================================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Starfield slow drift
+            if (starfield) {
+                starfield.rotation.y += 0.00015;
+                starfield.rotation.x += 0.00008;
+            }
+
+            // Assembly auto-rotation (slow continuous spin between scroll stops)
+            if (state.assemblyAutoRotate && assemblyGroup.visible) {
+                assemblyGroup.rotation.y += 0.002;
+            }
+
+            // Camera always looks at the origin
+            camera.lookAt(0, 0, 0);
+
+            // Update label positions via 3D→2D projection
+            updateLabelPositions();
+
+            renderer.render(scene, camera);
+        }
+
+        // ================================================================
+        // MAIN INITIALIZATION
+        // ================================================================
+        async function init() {
+            // Set up Three.js
+            initThreeJS();
+
+            // Custom cursor
+            initCursor();
+
+            // Start render loop immediately (shows starfield during loading)
+            animate();
+
+            // Load all 3D assets (progress tracked by LoadingManager)
+            await loadAllAssets();
+
+            // LoadingManager.onLoad will call initAllAnimations()
+        }
+
+        // Start!
+        init();
+
+    </script>
+</body>
+
+</html>
